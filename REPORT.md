@@ -17,10 +17,11 @@ CRUD API магазину спортивного взуття переведен
 
 ## 3. Liquibase та Hibernate
 
-Файл `src/main/resources/db/changelog/db.changelog-master.xml` містить два changeset:
+Файл `src/main/resources/db/changelog/db.changelog-master.xml` містить три changeset:
 
 1. `001-create-sneakers-table` — `createTable` з первинним ключем та полями предметної області.
 2. `002-seed-sneakers` — 20 операцій `insert` для стартових кросівок.
+3. `003-add-sneakers-full-text-search` — додає `search_vector tsvector`, функцію та тригер оновлення, заповнює вектор для наявних записів і створює GIN-індекс.
 
 У `application.properties` задано адресу PostgreSQL, Liquibase changelog та `spring.jpa.hibernate.ddl-auto=validate`. Hibernate тільки звіряє JPA-модель із наявною схемою; таблиці створює Liquibase. `docker-compose.yml` запускає PostgreSQL 16, БД `sneaker_store`, користувача `sneaker` на порту 5432.
 
@@ -38,7 +39,38 @@ CRUD API магазину спортивного взуття переведен
 
 У `requests.md` додано запити для `page=0` і `page=1`, сортування за ціною та фільтрації.
 
-## 5. Тести з реальною PostgreSQL
+## 5. Повнотекстовий пошук PostgreSQL
+
+Додано `GET /api/sneakers/search?q=...`. Сервіс перевіряє, що `q` не порожній і не перевищує 200 символів, передає нормалізований запит через інтерфейс `SneakerRepository`, а результат перетворює на `SneakerCardDto`.
+
+У Liquibase changeset `003-add-sneakers-full-text-search`:
+
+- додається стовпець `search_vector` типу `tsvector`;
+- створюється trigger function `sneakers_search_vector_refresh()` та тригер `sneakers_search_vector_trigger` для INSERT/UPDATE;
+- вектор формує лексеми з `brand`, `model`, `category`, `color`, `gender`, `material`, `season`, `sole_material`, `description`;
+- поля мають ваги A–D: бренд і модель — A, категорія та колір — B, гендер/матеріал/сезон/підошва — C, опис — D;
+- запускається backfill для 20 seed-записів, після чого `search_vector` стає NOT NULL;
+- створюється GIN-індекс `idx_sneakers_search_vector`.
+
+Використовується PostgreSQL text-search configuration `simple`: токени нормалізуються до нижнього регістру без мовної стемінг-обробки. Репозиторій виконує native query з `search_vector @@ plainto_tsquery('simple', :query)` та `ORDER BY ts_rank(...) DESC, id ASC`. `plainto_tsquery` поєднує слова запиту через AND. Пошук працює за токенами, а не за довільними підрядками.
+
+Поточний фільтр `category` збережено; він доступний для `/page` через похідний Spring Data метод `findAllByCategoryIgnoreCase`.
+
+## 6. Тести репозиторію та інтеграційні сценарії
+
+Додано `SneakerJpaRepositoryTest` з `@DataJpaTest`, `@AutoConfigureTestDatabase(replace = NONE)` та Testcontainers `PostgreSQLContainer` 16. Тести підключаються до реального PostgreSQL, а не до H2 чи іншої вбудованої БД. Liquibase запускається на чистій БД, Hibernate працює в режимі `ddl-auto=validate`.
+
+Перед кожним тестом тестова таблиця очищається (`deleteAllInBatch()` + flush), а тест створює власні записи. Перевіряються:
+
+- створення стовпця `tsvector`, GIN-індексу та trigger;
+- пошук за повним словом і відсутність підрядкового збігу;
+- AND-умова для кількох пошукових слів;
+- порядок результатів за `ts_rank`;
+- фільтр категорії без урахування регістру разом із пагінацією.
+
+`SneakerPostgresIntegrationTest` додатково перевіряє endpoint `/search` через MockMvc і повний контекст застосунку.
+
+## 7. Тести з реальною PostgreSQL
 
 Додано `SneakerPostgresIntegrationTest` на `@SpringBootTest`, `MockMvc` і Testcontainers `PostgreSQLContainer` (`postgres:16-alpine`). Підключення до тимчасової БД налаштовується через `@DynamicPropertySource`.
 
@@ -51,21 +83,18 @@ CRUD API магазину спортивного взуття переведен
 - CRUD цикл у реальній PostgreSQL;
 - структуровані 400 для неправильних параметрів пагінації/сортування.
 
-Контейнер тестів окремий від локальної БД Docker Compose. Якщо Docker Engine недоступний, Testcontainers-клас пропускається; такий пропуск не прирівнюється до проходження інтеграційних тестів.
+Контейнер тестів окремий від локальної БД Docker Compose. У `SneakerPostgresIntegrationTest` збережено режим `disabledWithoutDocker = true`, тому цей клас пропускається без Docker; новий `SneakerJpaRepositoryTest` не вимикається без Docker і потребує запущеного Docker Engine. Пропущені тести не прирівнюються до проходження.
 
-## 6. Створені та змінені файли
+## 8. Створені та змінені файли
 
-**Додано:** `SneakerEntity`, `StringListJsonConverter`, `SneakerJpaRepository`, `PostgresSneakerRepository`, `PageDto`, Liquibase changelog, `docker-compose.yml`, `SneakerPostgresIntegrationTest`.
+**Додано:** `SneakerEntity`, `StringListJsonConverter`, `SneakerJpaRepository` із native full-text query, `PostgresSneakerRepository`, `PageDto`, Liquibase changelog із повнотекстовою міграцією, `docker-compose.yml`, `DATABASE_SETUP_WINDOWS.md`, `SneakerPostgresIntegrationTest`, `SneakerJpaRepositoryTest`.
 
-**Змінено:** `pom.xml`, `application.properties`, `SneakerRepository`, `SneakerService`, `SneakerServiceImpl`, `SneakerController`, `GlobalExceptionHandler`, unit/MVC-тести, `README.md`, `requests.md`, `TEST_REPORT.md`.
+**Змінено:** `pom.xml`, `application.properties`, `SneakerRepository`, `SneakerService`, `SneakerServiceImpl`, `SneakerController`, `GlobalExceptionHandler`, unit/MVC/інтеграційні тести, `README.md`, `requests.md`, `TEST_REPORT.md`.
 
 **Вилучено:** `InMemorySneakerRepository` і `SneakerSeeder`, оскільки збереження та стартове наповнення тепер виконують PostgreSQL adapter і Liquibase.
 
-## 7. Локальне встановлення БД
 
-Додано `DATABASE_SETUP_WINDOWS.md` з двома варіантами: Docker Desktop + Docker Compose (рекомендовано, також потрібен для Testcontainers) або встановлення PostgreSQL без Docker для запуску API. Окремо вказано, що локальний PostgreSQL не замінює Docker Engine для інтеграційних тестів Testcontainers.
-
-## 8. Перевірка та обмеження середовища
+## 10. Перевірка та обмеження середовища
 
 Статично перевірено структуру проєкту, XML-синтаксис Liquibase, наявність `createTable` та 20 `insert`, `ddl-auto=validate`, Docker Compose, залежності Testcontainers і приклади двох сторінок у `requests.md`.
 

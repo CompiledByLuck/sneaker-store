@@ -63,6 +63,18 @@ public class SneakerServiceImpl implements SneakerService {
     }
 
     @Override
+    public List<SneakerCardDto> search(String query) {
+        if (query == null || query.isBlank()) {
+            throw new IllegalArgumentException("Параметр q не може бути порожнім");
+        }
+        String normalizedQuery = query.trim();
+        if (normalizedQuery.length() > 200) {
+            throw new IllegalArgumentException("Параметр q не може перевищувати 200 символів");
+        }
+        return repository.search(normalizedQuery).stream().map(mapper::toCard).toList();
+    }
+
+    @Override
     public SneakerDetailDto findById(Long id) {
         Sneaker sneaker = repository.findById(id)
                 .orElseThrow(() -> new SneakerNotFoundException(id));

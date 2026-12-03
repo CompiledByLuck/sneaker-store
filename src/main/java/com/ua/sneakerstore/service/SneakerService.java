@@ -12,6 +12,8 @@ public interface SneakerService {
 
     PageDto<SneakerCardDto> findPage(int page, int size, String sort, String category);
 
+    List<SneakerCardDto> search(String query);
+
     SneakerDetailDto findById(Long id);
 
     SneakerDetailDto create(SneakerRequest request);

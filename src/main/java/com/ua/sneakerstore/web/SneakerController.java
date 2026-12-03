@@ -45,6 +45,11 @@ public class SneakerController {
         return sneakerService.findPage(page, size, sort, category);
     }
 
+    @GetMapping("/search")
+    public List<SneakerCardDto> search(@RequestParam("q") String query) {
+        return sneakerService.search(query);
+    }
+
     @GetMapping("/{id}")
     public SneakerDetailDto getOne(@PathVariable Long id) {
         return sneakerService.findById(id);

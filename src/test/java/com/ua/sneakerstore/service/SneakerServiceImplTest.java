@@ -123,6 +123,35 @@ class SneakerServiceImplTest {
         verifyNoInteractions(repository, mapper);
     }
 
+
+    @Test
+    void searchTrimsQueryAndMapsResultsInRepositoryRelevanceOrder() {
+        Sneaker first = sneaker(31L);
+        Sneaker second = new Sneaker(32L, "Nike", "Pegasus", 43,
+                new BigDecimal("4899.00"), "Синій", "Унісекс", "Бігові",
+                "Текстиль", "Літо", "Гума", false, "/images/nike.svg",
+                List.of("/images/nike.svg"), "Тестовий опис");
+        SneakerCardDto firstCard = card(31L);
+        SneakerCardDto secondCard = card(32L);
+        when(repository.search("adidas waterproof")).thenReturn(List.of(first, second));
+        when(mapper.toCard(first)).thenReturn(firstCard);
+        when(mapper.toCard(second)).thenReturn(secondCard);
+
+        List<SneakerCardDto> result = service.search("  adidas waterproof  ");
+
+        assertEquals(List.of(firstCard, secondCard), result);
+        verify(repository).search("adidas waterproof");
+        verify(mapper).toCard(first);
+        verify(mapper).toCard(second);
+    }
+
+    @Test
+    void searchRejectsBlankOrTooLongQueryWithoutAccessingRepository() {
+        assertThrows(IllegalArgumentException.class, () -> service.search("   "));
+        assertThrows(IllegalArgumentException.class, () -> service.search("a".repeat(201)));
+        verifyNoInteractions(repository, mapper);
+    }
+
     @Test
     void findByIdReturnsMappedDetailsWhenSneakerExists() {
         Sneaker sneaker = sneaker(3L);

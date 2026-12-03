@@ -91,6 +91,32 @@ class SneakerControllerTest {
         verify(sneakerService).findPage(0, 10, "price,desc", null);
     }
 
+
+    @Test
+    void fullTextSearchPassesQueryToServiceAndReturnsCards() throws Exception {
+        when(sneakerService.search("adidas waterproof")).thenReturn(List.of(card(7L)));
+
+        mockMvc.perform(get("/api/sneakers/search").param("q", "adidas waterproof"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].brand").value("Adidas"))
+                .andExpect(jsonPath("$[0].description").doesNotExist());
+
+        verify(sneakerService).search("adidas waterproof");
+    }
+
+    @Test
+    void fullTextSearchRejectsBlankQueryWithStructured400() throws Exception {
+        when(sneakerService.search("   "))
+                .thenThrow(new IllegalArgumentException("Параметр q не може бути порожнім"));
+
+        mockMvc.perform(get("/api/sneakers/search").param("q", "   "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Параметр q не може бути порожнім"))
+                .andExpect(jsonPath("$.path").value("/api/sneakers/search"));
+    }
+
     @Test
     void getOneReturnsSneakerDetails() throws Exception {
         when(sneakerService.findById(1L)).thenReturn(details(1L));

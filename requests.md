@@ -68,13 +68,36 @@ curl -s "http://localhost:8080/api/sneakers/page?page=0&size=5&sort=brand,asc&ca
 
 Категорія порівнюється без урахування регістру.
 
-## 6. Отримати один товар
+## 6. Повнотекстовий пошук
+
+Пошук за одним словом (наприклад, модель або бренд):
+
+```bash
+curl -sG --data-urlencode "q=ultraboost" http://localhost:8080/api/sneakers/search | jq
+```
+
+Пошук за кількома словами. Усі слова мають бути присутні в текстових полях одного товару (логічне AND). Наприклад, пошук Adidas у категорії «Бігові»:
+
+```bash
+curl -sG --data-urlencode "q=adidas бігові" http://localhost:8080/api/sneakers/search | jq
+```
+
+Пошук не є підрядковим: `boost` не знайде токен `ultraboost`, але `ultraboost` знайде його:
+
+```bash
+curl -sG --data-urlencode "q=boost" http://localhost:8080/api/sneakers/search | jq
+curl -sG --data-urlencode "q=ultraboost" http://localhost:8080/api/sneakers/search | jq
+```
+
+Результати повертаються як масив карток і впорядковуються за релевантністю `ts_rank` за спаданням. Якщо збігів немає, повертається порожній масив `[]`. Параметр `q` обов'язковий, не може бути порожнім і має довжину до 200 символів.
+
+## 7. Отримати один товар
 
 ```bash
 curl -s http://localhost:8080/api/sneakers/1 | jq
 ```
 
-## 7. Створити товар (201 Created)
+## 8. Створити товар (201 Created)
 
 ```bash
 curl -i -X POST http://localhost:8080/api/sneakers \
@@ -97,7 +120,7 @@ curl -i -X POST http://localhost:8080/api/sneakers \
   }'
 ```
 
-## 8. Оновити товар (200 OK)
+## 9. Оновити товар (200 OK)
 
 ```bash
 curl -i -X PUT http://localhost:8080/api/sneakers/1 \
@@ -120,13 +143,13 @@ curl -i -X PUT http://localhost:8080/api/sneakers/1 \
   }'
 ```
 
-## 9. Видалити товар (204 No Content)
+## 10. Видалити товар (204 No Content)
 
 ```bash
 curl -i -X DELETE http://localhost:8080/api/sneakers/2
 ```
 
-## 10. Перевірити помилку 404
+## 11. Перевірити помилку 404
 
 ```bash
 curl -i http://localhost:8080/api/sneakers/999999
@@ -134,7 +157,7 @@ curl -i http://localhost:8080/api/sneakers/999999
 
 Очікувано: `404 Not Found` та структуроване тіло `ApiErrorResponse`.
 
-## 11. Перевірити помилку 400 для параметрів сторінки
+## 12. Перевірити помилку 400 для параметрів сторінки
 
 ```bash
 curl -i "http://localhost:8080/api/sneakers/page?page=-1&size=10&sort=id,asc"

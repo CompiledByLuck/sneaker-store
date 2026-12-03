@@ -38,6 +38,11 @@ public class PostgresSneakerRepository implements SneakerRepository {
     }
 
     @Override
+    public List<Sneaker> search(String query) {
+        return jpaRepository.searchFullText(query).stream().map(this::toDomain).toList();
+    }
+
+    @Override
     public Page<Sneaker> findAll(Pageable pageable) {
         return jpaRepository.findAll(pageable).map(this::toDomain);
     }

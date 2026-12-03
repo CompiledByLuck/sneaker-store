@@ -15,6 +15,9 @@ public interface SneakerRepository {
 
     List<Sneaker> findByCategory(String category);
 
+    /** Повнотекстовий пошук за окремими словами з ранжуванням PostgreSQL. */
+    List<Sneaker> search(String query);
+
     Page<Sneaker> findAll(Pageable pageable);
 
     Page<Sneaker> findByCategory(String category, Pageable pageable);

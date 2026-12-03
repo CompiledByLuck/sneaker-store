@@ -182,6 +182,27 @@ class SneakerPostgresIntegrationTest {
                 .andExpect(jsonPath("$.status").value(404));
     }
 
+
+    @Test
+    void fullTextSearchFindsWordsAndOrdersByRelevance() throws Exception {
+        SneakerEntity brandMatch = entity("Adidas", "Trail Runner", "Трейлові", "6500.00");
+        brandMatch.setDescription("Waterproof model for difficult trail routes.");
+        SneakerEntity descriptionMatch = entity("Puma", "City Runner", "Повсякденні", "3200.00");
+        descriptionMatch.setDescription("У цьому описі згадується лише Adidas.");
+        repository.saveAllAndFlush(List.of(brandMatch, descriptionMatch));
+
+        mockMvc.perform(get("/api/sneakers/search").param("q", "adidas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].brand").value("Adidas"))
+                .andExpect(jsonPath("$[1].brand").value("Puma"));
+
+        mockMvc.perform(get("/api/sneakers/search").param("q", "adidas waterproof"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].model").value("Trail Runner"));
+    }
+
     @Test
     void invalidPageAndSortReturnStructuredBadRequest() throws Exception {
         mockMvc.perform(get("/api/sneakers/page").param("page", "-1"))
