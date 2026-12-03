@@ -1,6 +1,7 @@
 package com.ua.sneakerstore.web;
 
 import com.ua.sneakerstore.service.SneakerService;
+import com.ua.sneakerstore.web.dto.PageDto;
 import com.ua.sneakerstore.web.dto.SneakerCardDto;
 import com.ua.sneakerstore.web.dto.SneakerDetailDto;
 import com.ua.sneakerstore.web.dto.SneakerRequest;
@@ -33,6 +34,15 @@ public class SneakerController {
     @GetMapping
     public List<SneakerCardDto> list(@RequestParam(required = false) String category) {
         return sneakerService.findAll(category);
+    }
+
+    @GetMapping("/page")
+    public PageDto<SneakerCardDto> page(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "id,asc") String sort,
+            @RequestParam(required = false) String category) {
+        return sneakerService.findPage(page, size, sort, category);
     }
 
     @GetMapping("/{id}")

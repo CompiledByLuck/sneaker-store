@@ -1,96 +1,76 @@
-# Звіт про виконання gz12
+# Звіт про виконання — PostgreSQL, Liquibase, пагінація та Testcontainers
 
-**Проєкт:** Sneaker Store — REST API магазину спортивного взуття.  
-**Основа:** власний проєкт із gz11.  
-**Мета роботи:** доповнити backend до повного CRUD і реалізувати фільтрацію позицій каталогу за категорією.
+## 1. Мета роботи
 
-## 1. Розширення репозиторію
+CRUD API магазину спортивного взуття переведено зі сховища в оперативній пам'яті на PostgreSQL. Додано контрольоване створення схеми/стартових даних, пагінований та сортований перелік і інтеграційні тести з реальною PostgreSQL у Testcontainers.
 
-В інтерфейс `SneakerRepository` додано два методи:
+## 2. Перехід на PostgreSQL та DIP
 
-- `findByCategory(String category)` — пошук кросівок за категорією;
-- `deleteById(Long id)` — видалення запису за ідентифікатором із поверненням ознаки успіху.
+- Доменна модель `Sneaker` залишилася окремим record без JPA-анотацій.
+- `SneakerServiceImpl` продовжує залежати від абстракції `SneakerRepository`.
+- In-memory реалізацію та `SneakerSeeder` вилучено з runtime-проєкту.
+- Додано `SneakerEntity` — JPA-представлення таблиці `sneakers`.
+- Додано `SneakerJpaRepository` на базі Spring Data JPA.
+- Додано `PostgresSneakerRepository`, який реалізує `SneakerRepository` і перетворює JPA-сутності на доменні об'єкти.
 
-У `InMemorySneakerRepository` реалізовано фільтрацію за точним значенням категорії без урахування регістру. Результати додатково сортуються за `id`. Видалення виконується через `ConcurrentHashMap.remove`; метод повертає `false`, якщо запису не існувало.
+Таким чином, операції сховища реалізовано в окремому адаптері; сервіс і контролер не залежать від PostgreSQL/JPA API. Список URL у полі `images` серіалізується у JSON і зберігається в стовпці `TEXT` за допомогою `StringListJsonConverter`.
 
-## 2. Вхідний DTO
+## 3. Liquibase та Hibernate
 
-Створено `web/dto/SneakerRequest.java` — окремий `record` для тіла запиту на створення та повне оновлення.
+Файл `src/main/resources/db/changelog/db.changelog-master.xml` містить два changeset:
 
-DTO містить усі поля позиції каталогу, необхідні для формування доменного об'єкта: бренд, модель, розмір, ціну, колір, цільову аудиторію, категорію, матеріали, сезон, ознаку водонепроникності, URL зображень і опис. Поля `id` у DTO немає: ідентифікатор генерується на сервері під час створення.
+1. `001-create-sneakers-table` — `createTable` з первинним ключем та полями предметної області.
+2. `002-seed-sneakers` — 20 операцій `insert` для стартових кросівок.
 
-## 3. Маппер і сервіс
+У `application.properties` задано адресу PostgreSQL, Liquibase changelog та `spring.jpa.hibernate.ddl-auto=validate`. Hibernate тільки звіряє JPA-модель із наявною схемою; таблиці створює Liquibase. `docker-compose.yml` запускає PostgreSQL 16, БД `sneaker_store`, користувача `sneaker` на порту 5432.
 
-У `SneakerMapper` додано `toDomain(SneakerRequest request)`, який перетворює вхідний DTO на доменну сутність без ідентифікатора.
+## 4. Пагінація, сортування, фільтр
 
-Інтерфейс `SneakerService` та його реалізацію `SneakerServiceImpl` розширено методами:
+Додано `GET /api/sneakers/page?page=&size=&sort=` з опційним параметром `category`.
 
-- `findAll(String category)` — повертає весь каталог, якщо категорію не задано або вона порожня, і відфільтрований список в іншому разі;
-- `create(SneakerRequest request)` — створює позицію та повертає детальний DTO;
-- `update(Long id, SneakerRequest request)` — перевіряє наявність запису, зберігає оновлені дані з тим самим ID і повертає детальний DTO;
-- `delete(Long id)` — видаляє запис; якщо його немає, кидає `SneakerNotFoundException`.
+- `page` починається з 0;
+- `size` за замовчуванням 10, допустиме значення 1–100;
+- `sort` задається у форматі `field,asc` або `field,desc`;
+- сортування дозволено за `id`, `brand`, `model`, `size`, `price`, `color`, `gender`, `category`, `season`;
+- категорійний фільтр застосовується до запиту з пагінацією.
 
-Таким чином, бізнес-логіка залишається в сервісному шарі, а контролер працює через інтерфейс сервісу.
+Створено `PageDto<T>` поверх Spring Data `Page<T>`. Відповідь містить картки та `page`, `size`, `numberOfElements`, `totalElements`, `totalPages`, `first`, `last`, `empty`, `sort`. Некоректні значення параметрів повертають структуровану помилку 400.
 
-## 4. REST-ендпоінти
+У `requests.md` додано запити для `page=0` і `page=1`, сортування за ціною та фільтрації.
 
-Контролер `SneakerController` доповнено та оновлено:
+## 5. Тести з реальною PostgreSQL
 
-| Метод | Шлях | Призначення | HTTP-статус |
-|---|---|---|---|
-| GET | `/api/sneakers` | Перелік карток каталогу | 200 |
-| GET | `/api/sneakers/{id}` | Деталі однієї позиції | 200 або 404 |
-| GET | `/api/sneakers?category={category}` | Фільтр за категорією | 200 |
-| POST | `/api/sneakers` | Створення позиції з `SneakerRequest` | 201 |
-| PUT | `/api/sneakers/{id}` | Повне оновлення позиції | 200 або 404 |
-| DELETE | `/api/sneakers/{id}` | Видалення позиції | 204 або 404 |
+Додано `SneakerPostgresIntegrationTest` на `@SpringBootTest`, `MockMvc` і Testcontainers `PostgreSQLContainer` (`postgres:16-alpine`). Підключення до тимчасової БД налаштовується через `@DynamicPropertySource`.
 
-Вхідні JSON-дані приймаються через `@RequestBody`, а необов'язковий фільтр — через `@RequestParam`. Для створення використовується `@ResponseStatus(HttpStatus.CREATED)`, для видалення повертається `ResponseEntity.noContent().build()`.
+Перед кожним тестом виконується `deleteAllInBatch()`. Кожний тест готує власні дані. Перевіряються:
 
-## 5. Обробка відсутнього ID
+- створення таблиці й 20 початкових записів Liquibase;
+- перша сторінка з 10 товарів і метаданими;
+- друга сторінка з рештою товарів;
+- сортування за ціною та фільтрація за категорією;
+- CRUD цикл у реальній PostgreSQL;
+- структуровані 400 для неправильних параметрів пагінації/сортування.
 
-Для `GET /api/sneakers/{id}`, `PUT /api/sneakers/{id}` і `DELETE /api/sneakers/{id}` з неіснуючим ID повертається `404 Not Found` через наявний `SneakerNotFoundException`.
+Контейнер тестів окремий від локальної БД Docker Compose. Якщо Docker Engine недоступний, Testcontainers-клас пропускається; такий пропуск не прирівнюється до проходження інтеграційних тестів.
 
-Для `PUT` спочатку перевіряється наявність запису, після чого створюється оновлений доменний об'єкт із початковим ID. Для `DELETE` перевіряється результат `repository.deleteById(id)`.
+## 6. Створені та змінені файли
 
-## 6. Оновлення прикладів запитів і тестів
+**Додано:** `SneakerEntity`, `StringListJsonConverter`, `SneakerJpaRepository`, `PostgresSneakerRepository`, `PageDto`, Liquibase changelog, `docker-compose.yml`, `SneakerPostgresIntegrationTest`.
 
-Файл `requests.md` доповнено командами `curl` для всіх сценаріїв:
+**Змінено:** `pom.xml`, `application.properties`, `SneakerRepository`, `SneakerService`, `SneakerServiceImpl`, `SneakerController`, `GlobalExceptionHandler`, unit/MVC-тести, `README.md`, `requests.md`, `TEST_REPORT.md`.
 
-1. отримання всього каталогу;
-2. отримання однієї позиції;
-3. фільтрація за категорією;
-4. створення через `POST`;
-5. повне оновлення через `PUT`;
-6. видалення через `DELETE`.
+**Вилучено:** `InMemorySneakerRepository` і `SneakerSeeder`, оскільки збереження та стартове наповнення тепер виконують PostgreSQL adapter і Liquibase.
 
-Також наведено запити для перевірки `404` та відповіді статичного SVG-ресурсу. Для `POST` і `PUT` наведено JSON без поля `id`.
+## 7. Локальне встановлення БД
 
-Початкові перевірки контролера для CRUD збережено за змістом, але в наступному етапі їх переведено на `@WebMvcTest` із mock-сервісом: ці тести перевіряють HTTP-контракт і не змінюють реальне in-memory сховище.
+Додано `DATABASE_SETUP_WINDOWS.md` з двома варіантами: Docker Desktop + Docker Compose (рекомендовано, також потрібен для Testcontainers) або встановлення PostgreSQL без Docker для запуску API. Окремо вказано, що локальний PostgreSQL не замінює Docker Engine для інтеграційних тестів Testcontainers.
 
-## 7. Підсумок відповідності вимогам gz12
+## 8. Перевірка та обмеження середовища
 
-- [x] Збережено власну предметну область магазину спортивного взуття.
-- [x] Збережено шари `domain`, `repository`, `service`, `web` та інтерфейси між шарами.
-- [x] Додано фільтр за полем `category` через `@RequestParam`.
-- [x] Додано окремий `SneakerRequest` без `id`.
-- [x] Додано перетворення `SneakerRequest` у доменну модель.
-- [x] Реалізовано створення `POST` зі статусом `201 Created`.
-- [x] Реалізовано повне оновлення `PUT` зі статусом `200 OK` або `404 Not Found`.
-- [x] Реалізовано видалення `DELETE` зі статусом `204 No Content` або `404 Not Found`.
-- [x] Збережено обидва GET-ендпоінти з gz11.
-- [x] Оновлено `requests.md` прикладами всіх шести сценаріїв API.
-- [x] Додано інтеграційні тести для CRUD та фільтрації.
+Статично перевірено структуру проєкту, XML-синтаксис Liquibase, наявність `createTable` та 20 `insert`, `ddl-auto=validate`, Docker Compose, залежності Testcontainers і приклади двох сторінок у `requests.md`.
 
-**Примітка:** застосунок використовує in-memory сховище, як і в gz11. Створені, оновлені та видалені записи існують лише протягом поточного запуску застосунку; після перезапуску `SneakerSeeder` знову додає п'ять початкових позицій. Перевірка виконання Maven-тестів у середовищі підготовки архіву не була доступна, тому звіт фіксує реалізовані зміни та додані тести, а не стверджує, що тестовий запуск пройшов успішно.
+Після встановлення Docker Desktop та запуску Docker Engine у Windows виконайте в корені проєкту:
 
-
-## 8. Модульні та MVC-тести, глобальна обробка помилок
-
-Додано `SneakerServiceImplTest` з Mockito. У тестах сервіс ізольовано від інших шарів: `SneakerRepository` і `SneakerMapper` створюються як mock-об'єкти. Перевірено пошук усього каталогу, фільтрацію за категорією, мапінг результатів, отримання однієї позиції, створення, оновлення зі збереженням ідентифікатора, видалення та винятки для відсутнього ID.
-
-Тест контролера переписано на `@WebMvcTest(SneakerController.class)` + `MockMvc`. Залежність `SneakerService` замінено Mockito mock-об'єктом. Перевіряються GET, фільтр, POST (201), PUT (200), DELETE (204), а також JSON-поля успішних відповідей через `jsonPath`.
-
-Додано `GlobalExceptionHandler` (`@RestControllerAdvice`) та спільний DTO `ApiErrorResponse`. Обробляються: відсутній товар/ресурс (404), помилки валідації, некоректний JSON, неправильний тип параметра (400), непідтримувані HTTP-метод або тип вмісту (405/415), а також неочікувані винятки (500). Усі вони повертають однакові поля `timestamp`, `status`, `error`, `message`, `path`, `details`. Внутрішній текст неочікуваного винятку клієнту не передається.
-
-Для `SneakerRequest` додано Bean Validation і `@Valid` на методах POST/PUT. Валідатор перевіряє обов'язкові текстові поля, розмір взуття, ціну та наявність ознаки водонепроникності. У `requests.md` додано приклади структурованих відповідей 400 і 404.
+```powershell
+.\mvnw.cmd test
+```

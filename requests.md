@@ -1,210 +1,153 @@
-# Приклади curl-запитів — Sneaker Store (gz11 + gz12)
+# Приклади HTTP-запитів — Sneaker Store (PostgreSQL)
 
-Усі запити спрямовані до `http://localhost:8080`. Для `POST` і `PUT` використовується окремий вхідний DTO `SneakerRequest`: поле `id` у тілі запиту не передається, його призначає сервер.
+Backend має бути запущений на `http://localhost:8080`, а PostgreSQL — доступний на порту `5432`.
+Початкові 20 записів створюються Liquibase під час першого запуску на чистій базі.
 
-## 1. Отримати перелік усіх кросівок — GET
-
-```bash
-curl -i http://localhost:8080/api/sneakers
-```
-
-Очікується `200 OK` та масив карток із п'яти початкових позицій. Картка містить `id`, `brand`, `model`, `size`, `price`, `color`, `category` і `coverUrl`.
-
-Форматований JSON (за наявності `jq`):
+## 1. Отримати всі картки (без пагінації)
 
 ```bash
-curl -s http://localhost:8080/api/sneakers | jq
+curl -s http://localhost:8080/api/sneakers
 ```
 
-## 2. Отримати одну пару з повною інформацією — GET
+## 2. Пагінація — перша сторінка
 
 ```bash
-curl -i http://localhost:8080/api/sneakers/1
+curl -s "http://localhost:8080/api/sneakers/page?page=0&size=10&sort=id,asc" | jq
 ```
 
-Очікується `200 OK` та об'єкт із повним набором полів, включно з `gender`, `material`, `season`, `soleMaterial`, `waterproof`, `images` і `description`.
+Приклад структури відповіді (скорочено):
 
-## 3. Фільтрація за категорією — GET з query-параметром
+```json
+{
+  "content": [
+    {
+      "id": 1,
+      "brand": "Adidas",
+      "model": "Ultraboost Light",
+      "size": 42,
+      "price": 5299.00,
+      "color": "Чорний / білий",
+      "category": "Бігові",
+      "coverUrl": "/images/adidas-ultraboost.svg"
+    }
+  ],
+  "page": 0,
+  "size": 10,
+  "numberOfElements": 10,
+  "totalElements": 20,
+  "totalPages": 2,
+  "first": true,
+  "last": false,
+  "empty": false,
+  "sort": "id,asc"
+}
+```
+
+## 3. Пагінація — друга сторінка
 
 ```bash
-curl -G --data-urlencode "category=Бігові" http://localhost:8080/api/sneakers
+curl -s "http://localhost:8080/api/sneakers/page?page=1&size=10&sort=id,asc" | jq
 ```
 
-Очікується `200 OK` та масив позицій категорії `Бігові`. Пошук категорії не залежить від регістру. Інші приклади значень: `Повсякденні`, `Трейлові`.
+Очікувано: `page` дорівнює `1`, `totalElements` — `20`, `totalPages` — `2`, на сторінці 10 карток, `first` — `false`, `last` — `true`.
 
-Без параметра `category` або з порожнім значенням повертається повний каталог.
+## 4. Сортування за ціною за спаданням
 
-## 4. Створити нову пару — POST
+```bash
+curl -s "http://localhost:8080/api/sneakers/page?page=0&size=5&sort=price,desc" | jq
+```
+
+Підтримувані поля сортування: `id`, `brand`, `model`, `size`, `price`, `color`, `gender`, `category`, `season`.
+Напрямок: `asc` або `desc`. Значення за замовчуванням — `id,asc`. Максимальний `size` — 100.
+
+## 5. Фільтр категорії разом із пагінацією
+
+```bash
+curl -s "http://localhost:8080/api/sneakers/page?page=0&size=5&sort=brand,asc&category=Бігові" | jq
+```
+
+Категорія порівнюється без урахування регістру.
+
+## 6. Отримати один товар
+
+```bash
+curl -s http://localhost:8080/api/sneakers/1 | jq
+```
+
+## 7. Створити товар (201 Created)
 
 ```bash
 curl -i -X POST http://localhost:8080/api/sneakers \
   -H "Content-Type: application/json" \
   -d '{
-    "brand": "Reebok",
-    "model": "Classic Leather",
-    "size": 42,
-    "price": 3499.00,
-    "color": "Білий",
-    "gender": "Унісекс",
-    "category": "Повсякденні",
-    "material": "Натуральна шкіра",
-    "season": "Демісезон",
-    "soleMaterial": "Гума",
-    "waterproof": false,
-    "coverUrl": "/images/reebok-classic.svg",
-    "images": ["/images/reebok-classic.svg"],
-    "description": "Класичні повсякденні кросівки зі шкіряним верхом."
+    "brand":"On Running",
+    "model":"Cloudrunner 2",
+    "size":43,
+    "price":5999.00,
+    "color":"Чорний",
+    "gender":"Унісекс",
+    "category":"Бігові",
+    "material":"Текстиль",
+    "season":"Демісезон",
+    "soleMaterial":"Гума",
+    "waterproof":false,
+    "coverUrl":"/images/adidas-ultraboost.svg",
+    "images":["/images/adidas-ultraboost.svg"],
+    "description":"Кросівки для щоденних тренувань."
   }'
 ```
 
-Очікується `201 Created` та створений об'єкт у відповіді. Сервер сам призначає `id`; не додавайте його до JSON. У чистому сховищі після п'яти початкових записів нова позиція отримає `id=6`.
-
-## 5. Повністю оновити пару — PUT
-
-У прикладі оновлюється запис із `id=6`, створений попереднім запитом. Передайте всі поля, які потрібно зберегти в оновленому записі: `PUT` замінює значення ресурсу, а не змінює лише одне поле.
+## 8. Оновити товар (200 OK)
 
 ```bash
-curl -i -X PUT http://localhost:8080/api/sneakers/6 \
+curl -i -X PUT http://localhost:8080/api/sneakers/1 \
   -H "Content-Type: application/json" \
   -d '{
-    "brand": "Reebok",
-    "model": "Classic Leather Updated",
-    "size": 43,
-    "price": 3699.00,
-    "color": "Чорний",
-    "gender": "Унісекс",
-    "category": "Повсякденні",
-    "material": "Натуральна шкіра",
-    "season": "Демісезон",
-    "soleMaterial": "Гума",
-    "waterproof": false,
-    "coverUrl": "/images/reebok-classic.svg",
-    "images": ["/images/reebok-classic.svg"],
-    "description": "Оновлений опис класичної повсякденної моделі."
+    "brand":"Adidas",
+    "model":"Ultraboost Light Updated",
+    "size":42,
+    "price":5499.00,
+    "color":"Чорний / білий",
+    "gender":"Унісекс",
+    "category":"Бігові",
+    "material":"Текстиль Primeknit",
+    "season":"Демісезон",
+    "soleMaterial":"Continental Rubber",
+    "waterproof":false,
+    "coverUrl":"/images/adidas-ultraboost.svg",
+    "images":["/images/adidas-ultraboost.svg","/images/adidas-ultraboost-detail.svg"],
+    "description":"Оновлений опис моделі."
   }'
 ```
 
-Очікується `200 OK` та оновлений об'єкт. Ідентифікатор у URL залишається незмінним. Для неіснуючого ID повертається `404 Not Found`.
-
-Перевірити результат оновлення:
+## 9. Видалити товар (204 No Content)
 
 ```bash
-curl http://localhost:8080/api/sneakers/6
+curl -i -X DELETE http://localhost:8080/api/sneakers/2
 ```
 
-## 6. Видалити пару — DELETE
+## 10. Перевірити помилку 404
 
 ```bash
-curl -i -X DELETE http://localhost:8080/api/sneakers/6
+curl -i http://localhost:8080/api/sneakers/999999
 ```
 
-Очікується `204 No Content` без тіла відповіді. Якщо ID не існує, повертається `404 Not Found`.
+Очікувано: `404 Not Found` та структуроване тіло `ApiErrorResponse`.
 
-Перевірити, що запис видалено:
+## 11. Перевірити помилку 400 для параметрів сторінки
 
 ```bash
-curl -i http://localhost:8080/api/sneakers/6
+curl -i "http://localhost:8080/api/sneakers/page?page=-1&size=10&sort=id,asc"
+curl -i "http://localhost:8080/api/sneakers/page?page=0&size=10&sort=unknown,desc"
 ```
 
-Очікується `404 Not Found`.
+Очікувано: `400 Bad Request` та єдина структура помилки.
 
-## 7. Перевірка 404 для інших операцій
+## Windows PowerShell
 
-Неіснуючий запис для читання:
+У PowerShell використовуйте `curl.exe` замість псевдоніма `curl`. Приклади:
 
-```bash
-curl -i http://localhost:8080/api/sneakers/999
+```powershell
+curl.exe -s "http://localhost:8080/api/sneakers/page?page=0&size=10&sort=id,asc"
+curl.exe -s "http://localhost:8080/api/sneakers/page?page=1&size=10&sort=id,asc"
 ```
-
-Оновлення неіснуючого запису:
-
-```bash
-curl -i -X PUT http://localhost:8080/api/sneakers/999 \
-  -H "Content-Type: application/json" \
-  -d '{"brand":"Test","model":"Missing","size":42,"price":1000.00,"color":"Чорний","gender":"Унісекс","category":"Тестові","material":"Текстиль","season":"Літо","soleMaterial":"Гума","waterproof":false,"coverUrl":"/images/test.svg","images":[],"description":"Перевірка 404"}'
-```
-
-Видалення неіснуючого запису:
-
-```bash
-curl -i -X DELETE http://localhost:8080/api/sneakers/999
-```
-
-Для всіх трьох запитів очікується `404 Not Found`.
-
-## 8. Перевірка статичного зображення
-
-```bash
-curl -i http://localhost:8080/images/adidas-ultraboost.svg
-```
-
-Очікується `200 OK` і `Content-Type: image/svg+xml`.
-
-## Примітки
-
-- Команди з `id=6` передбачають чистий запуск сховища: п'ять початкових записів мають ID від 1 до 5, тому перший створений запис отримує ID 6. Якщо до цього створювали інші записи, використовуйте `id`, повернений у відповіді `POST`.
-- У Windows PowerShell використовуйте `curl.exe` замість `curl` (який може бути псевдонімом PowerShell). Для запитів із JSON зручно передавати ті самі аргументи через `curl.exe`.
-- Дані зберігаються в оперативній пам'яті. Після перезапуску застосунку знову з'являються п'ять початкових позицій, а створені під час роботи записи зникають.
-
-
-## 9. Приклад структурованої помилки 404
-
-```bash
-curl -i http://localhost:8080/api/sneakers/999
-```
-
-Очікується `404 Not Found` і JSON єдиного формату:
-
-```json
-{
-  "timestamp": "2026-12-03T13:00:00+02:00",
-  "status": 404,
-  "error": "Not Found",
-  "message": "Кросівки з id=999 не знайдено",
-  "path": "/api/sneakers/999",
-  "details": {}
-}
-```
-
-Фактичне значення `timestamp` буде сформоване під час запиту.
-
-## 10. Приклад структурованої помилки 400 (валідація)
-
-У цьому запиті відсутній обов'язковий бренд:
-
-```bash
-curl -i -X POST http://localhost:8080/api/sneakers \
-  -H "Content-Type: application/json" \
-  -d '{"brand":" ","model":"Test","size":42,"price":1000.00,"color":"Чорний","category":"Тестові","waterproof":false}'
-```
-
-Очікується `400 Bad Request`. У полі `details` буде повідомлення для `brand`:
-
-```json
-{
-  "timestamp": "2026-12-03T13:00:00+02:00",
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Помилка валідації даних запиту",
-  "path": "/api/sneakers",
-  "details": {
-    "brand": "Бренд є обов'язковим"
-  }
-}
-```
-
-## 11. Інші помилки 400
-
-Некоректний JSON:
-
-```bash
-curl -i -X POST http://localhost:8080/api/sneakers -H "Content-Type: application/json" -d '{"brand": }'
-```
-
-Неправильний тип ідентифікатора:
-
-```bash
-curl -i http://localhost:8080/api/sneakers/not-a-number
-```
-
-В обох випадках повертається `400 Bad Request` з тим самим набором полів: `timestamp`, `status`, `error`, `message`, `path`, `details`.

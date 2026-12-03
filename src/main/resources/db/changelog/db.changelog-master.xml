@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.29.xsd">
+    <changeSet id="001-create-sneakers-table" author="sneaker-store">
+        <createTable tableName="sneakers">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" />
+            </column>
+            <column name="brand" type="VARCHAR(100)">
+                <constraints nullable="false" />
+            </column>
+            <column name="model" type="VARCHAR(150)">
+                <constraints nullable="false" />
+            </column>
+            <column name="size" type="INTEGER">
+                <constraints nullable="false" />
+            </column>
+            <column name="price" type="DECIMAL(10,2)">
+                <constraints nullable="false" />
+            </column>
+            <column name="color" type="VARCHAR(100)">
+                <constraints nullable="false" />
+            </column>
+            <column name="gender" type="VARCHAR(40)" />
+            <column name="category" type="VARCHAR(80)">
+                <constraints nullable="false" />
+            </column>
+            <column name="material" type="VARCHAR(120)" />
+            <column name="season" type="VARCHAR(80)" />
+            <column name="sole_material" type="VARCHAR(120)" />
+            <column name="waterproof" type="BOOLEAN">
+                <constraints nullable="false" />
+            </column>
+            <column name="cover_url" type="VARCHAR(500)" />
+            <column name="images" type="TEXT" />
+            <column name="description" type="TEXT" />
+        </createTable>
+    </changeSet>
+    <changeSet id="002-seed-sneakers" author="sneaker-store">
+        <insert tableName="sneakers">
+            <column name="brand" value="Adidas" />
+            <column name="model" value="Ultraboost Light" />
+            <column name="size" value="42" />
+            <column name="price" value="5299.00" />
+            <column name="color" value="Чорний / білий" />
+            <column name="gender" value="Унісекс" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Текстиль Primeknit" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Continental Rubber" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/adidas-ultraboost.svg" />
+            <column name="images" value="[&quot;/images/adidas-ultraboost.svg&quot;,&quot;/images/adidas-ultraboost-detail.svg&quot;]" />
+            <column name="description" value="Легкі бігові кросівки з м’якою амортизацією." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Nike" />
+            <column name="model" value="Air Zoom Pegasus 41" />
+            <column name="size" value="43" />
+            <column name="price" value="4899.00" />
+            <column name="color" value="Білий / синій" />
+            <column name="gender" value="Чоловічі" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Сітчастий текстиль" />
+            <column name="season" value="Літо / демісезон" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/nike-pegasus.svg" />
+            <column name="images" value="[&quot;/images/nike-pegasus.svg&quot;,&quot;/images/nike-pegasus-detail.svg&quot;]" />
+            <column name="description" value="Універсальна модель для бігу та активного використання." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Puma" />
+            <column name="model" value="Suede Classic XXI" />
+            <column name="size" value="41" />
+            <column name="price" value="3199.00" />
+            <column name="color" value="Темно-зелений" />
+            <column name="gender" value="Унісекс" />
+            <column name="category" value="Повсякденні" />
+            <column name="material" value="Натуральна замша" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/puma-suede.svg" />
+            <column name="images" value="[&quot;/images/puma-suede.svg&quot;,&quot;/images/puma-suede-detail.svg&quot;]" />
+            <column name="description" value="Класичні міські кросівки із замшевим верхом." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="New Balance" />
+            <column name="model" value="574 Core" />
+            <column name="size" value="44" />
+            <column name="price" value="3999.00" />
+            <column name="color" value="Сірий / бордовий" />
+            <column name="gender" value="Унісекс" />
+            <column name="category" value="Повсякденні" />
+            <column name="material" value="Замша та сітка" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/newbalance-574.svg" />
+            <column name="images" value="[&quot;/images/newbalance-574.svg&quot;,&quot;/images/newbalance-574-detail.svg&quot;]" />
+            <column name="description" value="Комфортна модель для прогулянок містом." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="ASICS" />
+            <column name="model" value="Gel-Venture 9" />
+            <column name="size" value="42" />
+            <column name="price" value="3599.00" />
+            <column name="color" value="Чорний / помаранчевий" />
+            <column name="gender" value="Чоловічі" />
+            <column name="category" value="Трейлові" />
+            <column name="material" value="Сітка та синтетика" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Трейлова гума" />
+            <column name="waterproof" value="true" />
+            <column name="cover_url" value="/images/asics-gel-venture.svg" />
+            <column name="images" value="[&quot;/images/asics-gel-venture.svg&quot;,&quot;/images/asics-gel-venture-detail.svg&quot;]" />
+            <column name="description" value="Взуття для пересіченої місцевості та ґрунтових доріг." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Adidas" />
+            <column name="model" value="Runfalcon 3.0" />
+            <column name="size" value="40" />
+            <column name="price" value="2199.00" />
+            <column name="color" value="Сірий" />
+            <column name="gender" value="Жіночі" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Сітчастий текстиль" />
+            <column name="season" value="Літо" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/adidas-ultraboost.svg" />
+            <column name="images" value="[&quot;/images/adidas-ultraboost.svg&quot;,&quot;/images/adidas-ultraboost-detail.svg&quot;]" />
+            <column name="description" value="Легка модель для початківців та щоденних пробіжок." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Nike" />
+            <column name="model" value="Revolution 7" />
+            <column name="size" value="41" />
+            <column name="price" value="2699.00" />
+            <column name="color" value="Рожевий / білий" />
+            <column name="gender" value="Жіночі" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Сітка" />
+            <column name="season" value="Літо" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/nike-pegasus.svg" />
+            <column name="images" value="[&quot;/images/nike-pegasus.svg&quot;,&quot;/images/nike-pegasus-detail.svg&quot;]" />
+            <column name="description" value="М’які кросівки для коротких пробіжок та ходьби." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Puma" />
+            <column name="model" value="Electrify NITRO 3" />
+            <column name="size" value="43" />
+            <column name="price" value="4299.00" />
+            <column name="color" value="Синій / чорний" />
+            <column name="gender" value="Чоловічі" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Engineered mesh" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="PUMAGRIP" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/puma-suede.svg" />
+            <column name="images" value="[&quot;/images/puma-suede.svg&quot;,&quot;/images/puma-suede-detail.svg&quot;]" />
+            <column name="description" value="Модель із пружною амортизацією для тренувань." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="New Balance" />
+            <column name="model" value="Fresh Foam Arishi v4" />
+            <column name="size" value="42" />
+            <column name="price" value="3799.00" />
+            <column name="color" value="Темно-синій" />
+            <column name="gender" value="Унісекс" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Сітка" />
+            <column name="season" value="Літо / демісезон" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/newbalance-574.svg" />
+            <column name="images" value="[&quot;/images/newbalance-574.svg&quot;,&quot;/images/newbalance-574-detail.svg&quot;]" />
+            <column name="description" value="Універсальні кросівки для бігу та повсякденного використання." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="ASICS" />
+            <column name="model" value="Gel-Kayano 30" />
+            <column name="size" value="44" />
+            <column name="price" value="6999.00" />
+            <column name="color" value="Чорний / сірий" />
+            <column name="gender" value="Чоловічі" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Інженерна сітка" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="ASICSGRIP" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/asics-gel-venture.svg" />
+            <column name="images" value="[&quot;/images/asics-gel-venture.svg&quot;,&quot;/images/asics-gel-venture-detail.svg&quot;]" />
+            <column name="description" value="Стабільна модель для тривалих тренувань." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Adidas" />
+            <column name="model" value="Terrex AX4" />
+            <column name="size" value="43" />
+            <column name="price" value="4599.00" />
+            <column name="color" value="Оливковий" />
+            <column name="gender" value="Унісекс" />
+            <column name="category" value="Трейлові" />
+            <column name="material" value="Текстиль та синтетика" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Traxion" />
+            <column name="waterproof" value="true" />
+            <column name="cover_url" value="/images/adidas-ultraboost.svg" />
+            <column name="images" value="[&quot;/images/adidas-ultraboost.svg&quot;,&quot;/images/adidas-ultraboost-detail.svg&quot;]" />
+            <column name="description" value="Трекінгові кросівки для маршрутів різної складності." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Nike" />
+            <column name="model" value="Juniper Trail 2" />
+            <column name="size" value="42" />
+            <column name="price" value="3299.00" />
+            <column name="color" value="Коричневий / чорний" />
+            <column name="gender" value="Чоловічі" />
+            <column name="category" value="Трейлові" />
+            <column name="material" value="Сітка та синтетика" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Гума з протектором" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/nike-pegasus.svg" />
+            <column name="images" value="[&quot;/images/nike-pegasus.svg&quot;,&quot;/images/nike-pegasus-detail.svg&quot;]" />
+            <column name="description" value="Трейлова модель для лісових стежок." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Puma" />
+            <column name="model" value="Caven 2.0" />
+            <column name="size" value="39" />
+            <column name="price" value="2799.00" />
+            <column name="color" value="Білий / зелений" />
+            <column name="gender" value="Жіночі" />
+            <column name="category" value="Повсякденні" />
+            <column name="material" value="Екошкіра" />
+            <column name="season" value="Весна / літо" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/puma-suede.svg" />
+            <column name="images" value="[&quot;/images/puma-suede.svg&quot;,&quot;/images/puma-suede-detail.svg&quot;]" />
+            <column name="description" value="Міські кросівки у ретро-стилі." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="New Balance" />
+            <column name="model" value="327" />
+            <column name="size" value="40" />
+            <column name="price" value="5499.00" />
+            <column name="color" value="Бежевий / зелений" />
+            <column name="gender" value="Жіночі" />
+            <column name="category" value="Повсякденні" />
+            <column name="material" value="Замша та нейлон" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/newbalance-574.svg" />
+            <column name="images" value="[&quot;/images/newbalance-574.svg&quot;,&quot;/images/newbalance-574-detail.svg&quot;]" />
+            <column name="description" value="Легкий повсякденний силует із виразним дизайном." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="ASICS" />
+            <column name="model" value="Japan S" />
+            <column name="size" value="42" />
+            <column name="price" value="2999.00" />
+            <column name="color" value="Білий / чорний" />
+            <column name="gender" value="Унісекс" />
+            <column name="category" value="Повсякденні" />
+            <column name="material" value="Синтетична шкіра" />
+            <column name="season" value="Весна / літо" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/asics-gel-venture.svg" />
+            <column name="images" value="[&quot;/images/asics-gel-venture.svg&quot;,&quot;/images/asics-gel-venture-detail.svg&quot;]" />
+            <column name="description" value="Лаконічна модель у спортивному ретро-стилі." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Adidas" />
+            <column name="model" value="Supernova Rise" />
+            <column name="size" value="44" />
+            <column name="price" value="5799.00" />
+            <column name="color" value="Синій / білий" />
+            <column name="gender" value="Чоловічі" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Engineered mesh" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Adiwear" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/adidas-ultraboost.svg" />
+            <column name="images" value="[&quot;/images/adidas-ultraboost.svg&quot;,&quot;/images/adidas-ultraboost-detail.svg&quot;]" />
+            <column name="description" value="Кросівки для щоденних тренувань на асфальті." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Nike" />
+            <column name="model" value="Downshifter 13" />
+            <column name="size" value="40" />
+            <column name="price" value="2499.00" />
+            <column name="color" value="Чорний / рожевий" />
+            <column name="gender" value="Жіночі" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Сітка" />
+            <column name="season" value="Літо" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/nike-pegasus.svg" />
+            <column name="images" value="[&quot;/images/nike-pegasus.svg&quot;,&quot;/images/nike-pegasus-detail.svg&quot;]" />
+            <column name="description" value="Практична модель для фітнесу та легкого бігу." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="Puma" />
+            <column name="model" value="Voyage NITRO 3" />
+            <column name="size" value="45" />
+            <column name="price" value="5999.00" />
+            <column name="color" value="Чорний / жовтий" />
+            <column name="gender" value="Чоловічі" />
+            <column name="category" value="Трейлові" />
+            <column name="material" value="Сітка з посиленими вставками" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="PUMAGRIP ATR" />
+            <column name="waterproof" value="true" />
+            <column name="cover_url" value="/images/puma-suede.svg" />
+            <column name="images" value="[&quot;/images/puma-suede.svg&quot;,&quot;/images/puma-suede-detail.svg&quot;]" />
+            <column name="description" value="Взуття для трейлових тренувань на складному рельєфі." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="New Balance" />
+            <column name="model" value="Fresh Foam X 1080 v13" />
+            <column name="size" value="43" />
+            <column name="price" value="7499.00" />
+            <column name="color" value="Сірий / синій" />
+            <column name="gender" value="Унісекс" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Hypoknit" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="Гума" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/newbalance-574.svg" />
+            <column name="images" value="[&quot;/images/newbalance-574.svg&quot;,&quot;/images/newbalance-574-detail.svg&quot;]" />
+            <column name="description" value="Амортизована модель для довгих дистанцій." />
+        </insert>
+        <insert tableName="sneakers">
+            <column name="brand" value="ASICS" />
+            <column name="model" value="Gel-Nimbus 26" />
+            <column name="size" value="41" />
+            <column name="price" value="7299.00" />
+            <column name="color" value="Блакитний / білий" />
+            <column name="gender" value="Жіночі" />
+            <column name="category" value="Бігові" />
+            <column name="material" value="Engineered knit" />
+            <column name="season" value="Демісезон" />
+            <column name="sole_material" value="ASICSGRIP" />
+            <column name="waterproof" value="false" />
+            <column name="cover_url" value="/images/asics-gel-venture.svg" />
+            <column name="images" value="[&quot;/images/asics-gel-venture.svg&quot;,&quot;/images/asics-gel-venture-detail.svg&quot;]" />
+            <column name="description" value="Комфортні кросівки для відновлювального та тривалого бігу." />
+        </insert>
+    </changeSet>
+</databaseChangeLog>

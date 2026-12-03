@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ua.sneakerstore.exception.GlobalExceptionHandler;
 import com.ua.sneakerstore.exception.SneakerNotFoundException;
 import com.ua.sneakerstore.service.SneakerService;
+import com.ua.sneakerstore.web.dto.PageDto;
 import com.ua.sneakerstore.web.dto.SneakerCardDto;
 import com.ua.sneakerstore.web.dto.SneakerDetailDto;
 import com.ua.sneakerstore.web.dto.SneakerRequest;
@@ -67,6 +68,30 @@ class SneakerControllerTest {
     }
 
     @Test
+    void getPageReturnsPageMetadataAndCards() throws Exception {
+        PageDto<SneakerCardDto> page = new PageDto<>(
+                List.of(card(1L)), 0, 10, 1, 21, 3, true, false, false, "price,desc");
+        when(sneakerService.findPage(0, 10, "price,desc", null)).thenReturn(page);
+
+        mockMvc.perform(get("/api/sneakers/page")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .param("sort", "price,desc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].brand").value("Adidas"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(21))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(false))
+                .andExpect(jsonPath("$.sort").value("price,desc"));
+
+        verify(sneakerService).findPage(0, 10, "price,desc", null);
+    }
+
+    @Test
     void getOneReturnsSneakerDetails() throws Exception {
         when(sneakerService.findById(1L)).thenReturn(details(1L));
 
@@ -110,6 +135,20 @@ class SneakerControllerTest {
                 .andExpect(content().string(""));
 
         verify(sneakerService).delete(1L);
+    }
+
+    @Test
+    void invalidPaginationParameterReturnsStructured400() throws Exception {
+        when(sneakerService.findPage(-1, 10, "id,asc", null))
+                .thenThrow(new IllegalArgumentException("Параметр page не може бути від'ємним"));
+
+        mockMvc.perform(get("/api/sneakers/page").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Параметр page не може бути від'ємним"))
+                .andExpect(jsonPath("$.path").value("/api/sneakers/page"))
+                .andExpect(jsonPath("$.details.parameter").isNotEmpty());
     }
 
     @Test
