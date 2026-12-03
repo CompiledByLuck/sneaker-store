@@ -1,9 +1,8 @@
 package com.ua.sneakerstore.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
-@ResponseStatus(HttpStatus.NOT_FOUND)
+/** Виникає, коли запитана позиція каталогу не існує.
+ * HTTP-відповідь формує GlobalExceptionHandler.
+ */
 public class SneakerNotFoundException extends RuntimeException {
 
     public SneakerNotFoundException(Long id) {

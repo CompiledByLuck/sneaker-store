@@ -4,6 +4,7 @@ import com.ua.sneakerstore.service.SneakerService;
 import com.ua.sneakerstore.web.dto.SneakerCardDto;
 import com.ua.sneakerstore.web.dto.SneakerDetailDto;
 import com.ua.sneakerstore.web.dto.SneakerRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -41,12 +42,12 @@ public class SneakerController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public SneakerDetailDto create(@RequestBody SneakerRequest request) {
+    public SneakerDetailDto create(@Valid @RequestBody SneakerRequest request) {
         return sneakerService.create(request);
     }
 
     @PutMapping("/{id}")
-    public SneakerDetailDto update(@PathVariable Long id, @RequestBody SneakerRequest request) {
+    public SneakerDetailDto update(@PathVariable Long id, @Valid @RequestBody SneakerRequest request) {
         return sneakerService.update(id, request);
     }
 

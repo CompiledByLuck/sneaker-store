@@ -12,7 +12,7 @@ MAVEN_BIN="${MAVEN_HOME}/bin/mvn"
 if [ ! -x "${MAVEN_BIN}" ]; then
     mkdir -p "${CACHE_DIR}"
     ARCHIVE="${CACHE_DIR}/apache-maven-${MAVEN_VERSION}-bin.zip"
-    URL="https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.zip"
+    URL="https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.zip"
 
     if command -v curl >/dev/null 2>&1; then
         curl -fL "${URL}" -o "${ARCHIVE}"
