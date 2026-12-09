@@ -2,9 +2,11 @@ package com.ua.sneakerstore.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ua.sneakerstore.document.SneakerReviewDocument;
 import com.ua.sneakerstore.persistence.SneakerEntity;
 import com.ua.sneakerstore.persistence.SneakerJpaRepository;
 import com.ua.sneakerstore.persistence.StringListJsonConverter;
+import com.ua.sneakerstore.persistence.mongo.SneakerReviewMongoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -15,11 +17,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -30,25 +34,33 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Повні інтеграційні тести API та PostgreSQL у тимчасовому контейнері. */
+/** Повні інтеграційні тести API з PostgreSQL і MongoDB у тимчасових контейнерах. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class SneakerPostgresIntegrationTest {
 
+
+    static final PostgreSQLContainer<?> postgres =
+            new PostgreSQLContainer<>("postgres:16-alpine")
+                    .withDatabaseName("sneaker_store")
+                    .withUsername("sneaker")
+                    .withPassword("sneaker");
+
+    // Запускаємо контейнер до завантаження Spring ApplicationContext.
+    static {
+        postgres.start();
+    }
+
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
-            .withDatabaseName("sneaker_test")
-            .withUsername("test")
-            .withPassword("test");
+    static final MongoDBContainer MONGO = new MongoDBContainer("mongo:7.0");
 
     @DynamicPropertySource
-    static void configurePostgres(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.datasource.driver-class-name", POSTGRES::getDriverClassName);
+    static void registerProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
     }
 
     @Autowired
@@ -59,6 +71,9 @@ class SneakerPostgresIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private SneakerReviewMongoRepository reviewRepository;
 
     /** Перевірка до першого тесту: Liquibase сам створив таблицю та додав 20 записів. */
     @org.junit.jupiter.api.BeforeAll
@@ -71,6 +86,7 @@ class SneakerPostgresIntegrationTest {
     @BeforeEach
     void cleanDatabaseBeforeEachTest() {
         repository.deleteAllInBatch();
+        reviewRepository.deleteAll();
     }
 
     @Test
@@ -214,6 +230,62 @@ class SneakerPostgresIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.details.parameter").isNotEmpty());
+    }
+
+
+    @Test
+    void reviewSubresourceChecksPostgresAndPersistsDocumentsInMongo() throws Exception {
+        SneakerEntity sneaker = repository.saveAndFlush(
+                entity("Adidas", "Review Test", "Бігові", "4500.00"));
+        long sneakerId = sneaker.getId();
+
+        String createdJson = mockMvc.perform(post("/api/sneakers/{id}/reviews", sneakerId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"author":"Olena","rating":5,"comment":"Дуже зручні кросівки"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sneakerId").value(sneakerId))
+                .andExpect(jsonPath("$.rating").value(5))
+                .andReturn().getResponse().getContentAsString();
+
+        JsonNode created = objectMapper.readTree(createdJson);
+        String reviewId = created.get("id").asText();
+        org.junit.jupiter.api.Assertions.assertEquals(1L, reviewRepository.count());
+
+        mockMvc.perform(get("/api/sneakers/{id}/reviews", sneakerId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(reviewId))
+                .andExpect(jsonPath("$[0].author").value("Olena"));
+
+        mockMvc.perform(delete("/api/sneakers/{id}/reviews/{reviewId}", sneakerId, reviewId))
+                .andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertEquals(0L, reviewRepository.count());
+
+        mockMvc.perform(post("/api/sneakers/{id}/reviews", 999999L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"author":"Olena","rating":5,"comment":"Тест"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+        org.junit.jupiter.api.Assertions.assertEquals(0L, reviewRepository.count(),
+                "Для неіснуючих кросівок документ у MongoDB не створюється");
+    }
+
+    @Test
+    void deletingSneakerAlsoRemovesItsMongoReviewDocuments() throws Exception {
+        SneakerEntity sneaker = repository.saveAndFlush(
+                entity("Nike", "Cleanup Test", "Бігові", "5000.00"));
+        reviewRepository.insert(new SneakerReviewDocument(null, sneaker.getId(), "Ihor", 4,
+                "Відгук для перевірки каскадного очищення", Instant.now()));
+
+        mockMvc.perform(delete("/api/sneakers/{id}", sneaker.getId()))
+                .andExpect(status().isNoContent());
+
+        org.junit.jupiter.api.Assertions.assertEquals(0L,
+                reviewRepository.findAllBySneakerIdOrderByCreatedAtDesc(sneaker.getId()).size());
+        org.junit.jupiter.api.Assertions.assertTrue(repository.findById(sneaker.getId()).isEmpty());
     }
 
     private void insertNumberedSneakers(int count, String modelPrefix, String category) {

@@ -27,10 +27,14 @@ public class SneakerServiceImpl implements SneakerService {
 
     private final SneakerRepository repository;
     private final SneakerMapper mapper;
+    private final SneakerReviewCleanup reviewCleanup;
 
-    public SneakerServiceImpl(SneakerRepository repository, SneakerMapper mapper) {
+    public SneakerServiceImpl(SneakerRepository repository,
+                              SneakerMapper mapper,
+                              SneakerReviewCleanup reviewCleanup) {
         this.repository = repository;
         this.mapper = mapper;
+        this.reviewCleanup = reviewCleanup;
     }
 
     @Override
@@ -97,6 +101,12 @@ public class SneakerServiceImpl implements SneakerService {
 
     @Override
     public void delete(Long id) {
+        repository.findById(id).orElseThrow(() -> new SneakerNotFoundException(id));
+
+        // Відгуки зберігаються окремо в MongoDB, тому їх прибирає окремий порт застосунку.
+        // Єдиної транзакції між PostgreSQL і MongoDB немає.
+        reviewCleanup.deleteAllForSneaker(id);
+
         if (!repository.deleteById(id)) {
             throw new SneakerNotFoundException(id);
         }

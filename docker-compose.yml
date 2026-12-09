@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: sneaker
       POSTGRES_PASSWORD: sneaker
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - sneaker_store_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -17,5 +17,20 @@ services:
       timeout: 3s
       retries: 20
 
+  mongo:
+    image: mongo:7.0
+    container_name: sneaker-store-mongo
+    restart: unless-stopped
+    ports:
+      - "27018:27017"
+    volumes:
+      - sneaker_store_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
 volumes:
   sneaker_store_postgres_data:
+  sneaker_store_mongo_data:

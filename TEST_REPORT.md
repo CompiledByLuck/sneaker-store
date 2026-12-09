@@ -2,14 +2,17 @@
 
 ## 1. Набори тестів
 
-У коді розміщено 43 JUnit-тести: 14 unit-тестів сервісу, 17 MVC-тестів, 6 репозиторних тестів PostgreSQL та 6 повних API integration-тестів. Ця кількість описує наявні тестові методи, а не підтверджує їх фактичне проходження в середовищі підготовки.
+У коді розміщено 59 JUnit-тестів: 14 unit-тестів Sneaker сервісу, 5 unit-тестів сервісу відгуків, 17 MVC-тестів основного API, 6 MVC-тестів відгуків, 6 репозиторних тестів PostgreSQL, 8 повних API integration-тестів PostgreSQL + MongoDB та 3 тести репозиторію MongoDB. Ця кількість описує наявні тестові методи, а не підтверджує їх фактичне проходження в середовищі підготовки.
 
 | Клас | Технології | Призначення |
 |---|---|---|
 | `SneakerServiceImplTest` | JUnit 5, Mockito | Ізольована перевірка сервісу; репозиторій і маппер — mock |
 | `SneakerControllerTest` | `@WebMvcTest`, MockMvc, jsonPath | HTTP-контракти та структуровані помилки |
 | `SneakerJpaRepositoryTest` | `@DataJpaTest`, Testcontainers PostgreSQL 16 | Перевірка JPA/native SQL, Liquibase та PostgreSQL full-text search |
-| `SneakerPostgresIntegrationTest` | `@SpringBootTest`, MockMvc, Testcontainers PostgreSQL 16 | Повний цикл API проти реальної PostgreSQL |
+| `SneakerPostgresIntegrationTest` | `@SpringBootTest`, MockMvc, Testcontainers PostgreSQL 16 + MongoDB 7.0 | Повний API цикл та узгодження документів між двома БД |
+| `SneakerReviewServiceImplTest` | JUnit 5, Mockito | Перевірка зв'язку PostgreSQL/Mongo та права доступу до відгуку |
+| `SneakerReviewControllerTest` | `@WebMvcTest`, MockMvc, jsonPath | HTTP-підресурс відгуків, валідація та структуровані помилки |
+| `SneakerReviewMongoRepositoryTest` | `@DataMongoTest`, Testcontainers MongoDB 7.0 | CRUD MongoRepository, derived query та видалення за `sneakerId` |
 
 ## 2. Сценарії `SneakerJpaRepositoryTest`
 
@@ -42,6 +45,8 @@
 
 ## 6. Фактична перевірка збірки
 
+Під час підготовки цього архіву немає Docker CLI/Engine (`docker: command not found`) і немає встановленого Maven (`mvn: command not found`). Java 21 доступна, але Maven Wrapper має завантажити Maven з Maven Central. Тому я не можу чесно позначити `./mvnw test` як зелений і не стверджую, що PostgreSQL-тести фактично виконалися.
+
 Для фінальної перевірки на ПК з Docker Desktop:
 
 ```powershell
@@ -49,4 +54,35 @@
 .\mvnw.cmd test
 ```
 
-Необхідний результат: `BUILD SUCCESS`; `SneakerJpaRepositoryTest` має виконати всі тести, не бути skipped; `SneakerPostgresIntegrationTest` також має виконатися з 0 skipped. Саме ці умови підтвердять вимогу реального PostgreSQL через Testcontainers.
+Необхідний результат: `BUILD SUCCESS`; `SneakerJpaRepositoryTest`, `SneakerPostgresIntegrationTest` та `SneakerReviewMongoRepositoryTest` мають виконатися без skipped. Це підтвердить обидва реальні сховища через Testcontainers.
+
+
+## 7. MongoDB: репозиторні, сервісні та MVC-тести
+
+### `SneakerReviewMongoRepositoryTest`
+
+Використовує `@DataMongoTest`, `@Testcontainers` і реальний контейнер `mongo:7.0` через `MongoDBContainer`. У `@BeforeEach` викликається `repository.deleteAll()`, після чого кожен тест створює власні документи. Перевіряються:
+
+1. повний CRUD MongoRepository: insert, findById, update/save, deleteById/existsById;
+2. похідний метод `findAllBySneakerIdOrderByCreatedAtDesc`: фільтрація за `sneakerId` і спадний порядок часу;
+3. `deleteAllBySneakerId`: видалення тільки відгуків вибраного товару, без впливу на документи іншого товару.
+
+У повному `SneakerPostgresIntegrationTest` також стартує MongoDB контейнер, щоб інтеграційний сценарій видалення основного товару міг перевірити очищення документів. Перед кожним таким тестом очищаються обидва сховища.
+
+### `SneakerReviewServiceImplTest`
+
+Mockito ізолює PostgreSQL-порт `SneakerRepository` та Mongo `SneakerReviewMongoRepository`. Перевіряється, що сервіс спочатку шукає кросівки в PostgreSQL, не виконує Mongo-запис при відсутності товару (404), віддає список через derived method і не дозволяє видалити відгук, який належить іншому `sneakerId`. Окремо тестується очищення відгуків при видаленні основної сутності.
+
+### `SneakerReviewControllerTest`
+
+`@WebMvcTest` + `MockMvc` перевіряє створення (201), список (200), видалення (204), структуровані відповіді 404 для відсутнього товару/відгуку та 400 при невалідному DTO.
+
+## 8. Межі покриття
+
+- Mongo-шар тестується на реальному MongoDB, а PostgreSQL шар — окремими Testcontainers тестами; автоматична розподілена транзакція між двома БД не реалізована, бо MongoDB та PostgreSQL не мають спільного transaction manager у цьому проєкті.
+- Перевірка існування товару та операції Mongo/SQL виконуються послідовно. За одночасного конкурентного видалення або аварії між кроками можлива короткочасна неузгодженість. Для production-потреб знадобився б outbox/saga/retry-процес.
+- Не тестуються резервне копіювання/відновлення Mongo, навантаження, конфлікти конкурентних оновлень відгуків або модерація.
+
+## 9. Фактична перевірка запуску
+
+У середовищі створення архіву немає Docker Engine і локального Maven, а Maven Wrapper потребує доступу до Maven Central. Тому повний запуск Testcontainers і команда `./mvnw test` не були фактично виконані; я не позначаю їх зеленими. Для підтвердження потрібні `BUILD SUCCESS` і нуль skipped для `SneakerReviewMongoRepositoryTest`, `SneakerJpaRepositoryTest` та `SneakerPostgresIntegrationTest`.

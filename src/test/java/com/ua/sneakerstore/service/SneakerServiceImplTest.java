@@ -39,6 +39,9 @@ class SneakerServiceImplTest {
     @Mock
     private SneakerMapper mapper;
 
+    @Mock
+    private SneakerReviewCleanup reviewCleanup;
+
     @InjectMocks
     private SneakerServiceImpl service;
 
@@ -226,21 +229,26 @@ class SneakerServiceImplTest {
     }
 
     @Test
-    void deleteRemovesExistingSneaker() {
+    void deleteRemovesReviewsAndExistingSneaker() {
+        when(repository.findById(5L)).thenReturn(Optional.of(sneaker(5L)));
         when(repository.deleteById(5L)).thenReturn(true);
 
         service.delete(5L);
 
+        verify(repository).findById(5L);
+        verify(reviewCleanup).deleteAllForSneaker(5L);
         verify(repository).deleteById(5L);
     }
 
     @Test
-    void deleteThrowsNotFoundWhenRepositoryReportsMissingId() {
-        when(repository.deleteById(404L)).thenReturn(false);
+    void deleteThrowsNotFoundAndDoesNotTouchMongoWhenSneakerIsMissing() {
+        when(repository.findById(404L)).thenReturn(Optional.empty());
 
         assertThrows(SneakerNotFoundException.class, () -> service.delete(404L));
 
-        verify(repository).deleteById(404L);
+        verify(repository).findById(404L);
+        verifyNoInteractions(reviewCleanup);
+        verify(repository, never()).deleteById(404L);
     }
 
     private static Sneaker sneaker(Long id) {

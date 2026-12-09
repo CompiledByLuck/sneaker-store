@@ -24,9 +24,9 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(SneakerNotFoundException.class)
+    @ExceptionHandler({SneakerNotFoundException.class, SneakerReviewNotFoundException.class})
     public ResponseEntity<ApiErrorResponse> handleNotFound(
-            SneakerNotFoundException exception, HttpServletRequest request) {
+            RuntimeException exception, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, exception.getMessage(), Map.of(), request);
     }
 
